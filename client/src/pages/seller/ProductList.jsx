@@ -1,63 +1,45 @@
-import React from 'react'
-import { useAppContext } from '../../context/AppContext'
-import toast from 'react-hot-toast'
+import {useEffect, useState} from 'react'
+import {useAppContext} from '../../context/AppContext'
+import {ProductForm} from './AddProduct'
 
-const ProductList = () => {
-    const {products, currency, axios, fetchProducts} = useAppContext()
-
-    const toggleStock = async (id, inStock)=>{
-        try {
-            const { data } = await axios.post('/api/product/stock', {id, inStock});
-            if (data.success){
-                fetchProducts();
-                toast.success(data.message)
-            }else{
-                toast.error(data.message)
-            }
-        } catch (error) {
-            toast.error(error.message)
-        }
-    }
-  return (
-    <div className="no-scrollbar flex-1 h-[95vh] overflow-y-scroll flex flex-col justify-between">
-            <div className="w-full md:p-10 p-4">
-                <h2 className="pb-4 text-lg font-medium">All Products</h2>
-                <div className="flex flex-col items-center max-w-4xl w-full overflow-hidden rounded-md bg-white border border-gray-500/20">
-                    <table className="md:table-auto table-fixed w-full overflow-hidden">
-                        <thead className="text-gray-900 text-sm text-left">
-                            <tr>
-                                <th className="px-4 py-3 font-semibold truncate">Product</th>
-                                <th className="px-4 py-3 font-semibold truncate">Category</th>
-                                <th className="px-4 py-3 font-semibold truncate hidden md:block">Selling Price</th>
-                                <th className="px-4 py-3 font-semibold truncate">In Stock</th>
-                            </tr>
-                        </thead>
-                        <tbody className="text-sm text-gray-500">
-                            {products.map((product) => (
-                                <tr key={product._id} className="border-t border-gray-500/20">
-                                    <td className="md:px-4 pl-2 md:pl-4 py-3 flex items-center space-x-3 truncate">
-                                        <div className="border border-gray-300 rounded p-2">
-                                            <img src={product.image[0]} alt="Product" className="w-16" />
-                                        </div>
-                                        <span className="truncate max-sm:hidden w-full">{product.name}</span>
-                                    </td>
-                                    <td className="px-4 py-3">{product.category}</td>
-                                    <td className="px-4 py-3 max-sm:hidden">{currency}{product.offerPrice}</td>
-                                    <td className="px-4 py-3">
-                                        <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                                            <input onClick={()=> toggleStock(product._id, !product.inStock)} checked={product.inStock} type="checkbox" className="sr-only peer" />
-                                            <div className="w-12 h-7 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 transition-colors duration-200"></div>
-                                            <span className="dot absolute left-1 top-1 w-5 h-5 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-5"></span>
-                                        </label>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-  )
+function stockStatus(p) {
+    if (p.stock == null) return p.inStock ? 'Not counted' : 'Unavailable · not counted'
+    if (!p.stock) return 'Out of stock'
+    return p.stock <= p.lowStockThreshold ? 'Low stock' : 'In stock'
 }
 
-export default ProductList
+export default function ProductList() {
+    const {products,currency,fetchProducts} = useAppContext()
+    const [editing,setEditing] = useState(null)
+    useEffect(()=>{fetchProducts()},[fetchProducts])
+    const low = products.filter(p=>p.stock <= p.lowStockThreshold).length
+    const untracked = products.filter(p=>p.stock == null).length
+    return <div className="flex-1 min-w-0 max-w-5xl p-4 md:p-10">
+        <div className="flex flex-wrap justify-between gap-2 items-center">
+            <h1 className="text-xl font-medium">Inventory</h1>
+            <button className="text-emerald-700 underline" onClick={fetchProducts}>Refresh</button>
+        </div>
+        <p className="mt-2 text-sm text-gray-600">{products.length} products · {low} low or out of stock</p>
+        {untracked>0 && <p className="mt-4 bg-amber-50 text-amber-900 p-3 rounded-lg text-sm">
+            {untracked} without a count. Edit these products to start tracking available packs.
+        </p>}
+        <div className="mt-5 divide-y divide-gray-200 border border-gray-200 rounded-xl">
+            {products.map(p=><div key={p._id} className="p-4">
+                {editing?._id===p._id ? <ProductForm product={editing} onClose={()=>setEditing(null)}/> :
+                    <div className="flex flex-wrap items-center gap-4 text-sm">
+                        <img src={p.image[0]} className="w-14 h-14 object-contain" alt=""/>
+                        <div className="flex-1 min-w-32">
+                            <p className="font-medium text-base">{p.name}</p>
+                            <p className="text-gray-500">{[p.brand,p.packSize && p.packSize+' '+p.unit,p.category].filter(Boolean).join(' · ')}</p>
+                            <p>{currency}{p.offerPrice.toFixed(2)}</p>
+                        </div>
+                        <div className="sm:w-48">
+                            <p className={stockStatus(p)==='In stock'?'text-emerald-700':'text-amber-800'}>{stockStatus(p)}</p>
+                            {p.stock!=null && <p>{p.stock} available · {p.reserved || 0} held</p>}
+                        </div>
+                        <button onClick={()=>setEditing(p)} className="border border-gray-300 rounded-lg px-4 py-2 cursor-pointer">Edit</button>
+                    </div>}
+            </div>)}
+        </div>
+    </div>
+}

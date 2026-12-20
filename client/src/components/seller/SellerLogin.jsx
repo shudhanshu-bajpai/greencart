@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { useAppContext } from '../../context/AppContext'
 import toast from 'react-hot-toast';
 
@@ -22,12 +22,6 @@ const SellerLogin = () => {
         }
         
     }
-
-    useEffect(()=>{
-        if(isSeller){
-            navigate("/seller")
-        }
-    },[isSeller])
 
   return !isSeller && (
     <form onSubmit={onSubmitHandler} className='min-h-screen flex items-center text-sm text-gray-600'>

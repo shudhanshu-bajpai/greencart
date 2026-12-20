@@ -1,74 +1,46 @@
-import React, { useEffect, useState } from 'react'
-import { useAppContext } from '../context/AppContext'
-// import { dummyOrders } from '../assets/assets'
+import {useEffect,useState} from 'react'
+import {Link} from 'react-router-dom'
+import {useAppContext} from '../context/AppContext'
+import toast from 'react-hot-toast'
 
-const MyOrders = () => {
-
-    const [myOrders, setMyOrders] = useState([])
-    const {currency, axios, user} = useAppContext()
-
-    const fetchMyOrders = async ()=>{
-        try {
-            const { data } = await axios.get('/api/order/user')
-            if(data.success){
-                setMyOrders(data.orders)
-            }
-        } catch (error) {
-            console.log(error);
-        }
-    }
-
+export default function MyOrders() {
+    const {currency,axios,user,authReady,setShowUserLogin} = useAppContext()
+    const [orders,setOrders] = useState(null)
     useEffect(()=>{
-        if(user){
-            fetchMyOrders()
-        }
-    },[user])
-
-  return (
-    <div className='mt-16 pb-16'>
-        <div className='flex flex-col items-end w-max mb-8'>
-            <p className='text-2xl font-medium uppercase'>My orders</p>
-            <div className='w-16 h-0.5 bg-primary rounded-full'></div>
-        </div>
-        {myOrders.map((order, index)=>(
-            <div key={index} className='border border-gray-300 rounded-lg mb-10 p-4 py-5 max-w-4xl'>
-                <p className='flex justify-between md:items-center text-gray-400 md:font-medium max-md:flex-col'>
-                    <span>OrderId : {order._id}</span>
-                    <span>Payment : {order.paymentType}</span>
-                    <span>Total Amount : {currency}{order.amount}</span>
-                </p>
-                {order.items.map((item, index)=>(
-                    <div key={index}
-                    className={`relative bg-white text-gray-500/70 ${
-                order.items.length !== index + 1 && "border-b"
-              } border-gray-300 flex flex-col md:flex-row md:items-center justify-between p-4 py-5 md:gap-16 w-full max-w-4xl`}>
-
-                      <div className='flex items-center mb-4 md:mb-0'>
-                        <div className='bg-primary/10 p-4 rounded-lg'>
-                         <img src={item.product.image[0]} alt="" className='w-16 h-16' />
-                         </div>
-                         <div className='ml-4'>
-                            <h2 className='text-xl font-medium text-gray-800'>{item.product.name}</h2>
-                            <p>Category: {item.product.category}</p>
-                         </div>
-                       </div>
-
-                    <div className='flex flex-col justify-center md:ml-8 mb-4 md:mb-0'>
-                        <p>Quantity: {item.quantity || "1"}</p>
-                        <p>Status: {order.status}</p>
-                        <p>Date: {new Date(order.createdAt).toLocaleDateString()}</p>
+        if (!user) return
+        let active = true
+        axios.get('/api/order/user').then(({data})=>{
+            if (!data.success) throw new Error(data.message)
+            if (active) setOrders(data.orders)
+        }).catch(error=>toast.error(error.message))
+        return ()=>{active=false}
+    },[axios,user])
+    if (authReady && !user) return <button className="my-12 underline" onClick={()=>setShowUserLogin(true)}>Sign in to view orders</button>
+    return <section className="max-w-4xl my-12">
+        <h1 className="text-2xl font-medium mb-6">My orders</h1>
+        {!orders && <p>Loading orders…</p>}
+        {orders?.length===0 && <p>You have no orders yet.</p>}
+        {orders?.map(order=>{
+            const symbol = order.currency ? (order.currency==='INR'?'₹':'$') : currency
+            return <article key={order._id} className="mb-6 border border-gray-200 rounded-xl overflow-hidden">
+                <div className="flex flex-wrap justify-between gap-3 bg-gray-50 p-4 text-sm">
+                    <div><p className="font-medium">{order.status} · {new Date(order.createdAt).toLocaleDateString()}</p>
+                        <p className="break-all text-gray-500">#{order._id}</p></div>
+                    <div>{order.paymentType} · {symbol}{order.amount.toFixed(2)}
+                        {order.taxMinor!=null && <p className="text-gray-500">Includes {symbol}{(order.taxMinor/100).toFixed(2)} tax</p>}
                     </div>
-                    <p className='text-primary text-lg font-medium'>
-                        Amount: {currency}{item.product.offerPrice * item.quantity}
-                    </p>
-                        
+                </div>
+                {order.items.map(i=><div key={i._id} className="p-4 flex items-center gap-4 border-t border-gray-100">
+                    {(i.image || i.product) && <img className="w-14" src={i.image || i.product?.image[0]} alt=""/>}
+                    <div className="flex-1">
+                        <p>{i.name || i.product?.name || 'Unavailable product'}</p>
+                        <p className="text-sm text-gray-500">{i.packSize && i.packSize+' '+i.unit+' · '}Qty {i.quantity}</p>
+                        {order.status==='Delivered' && i.product && <Link className="text-emerald-700 underline text-sm"
+                            to={'/products/'+i.product.category.toLowerCase()+'/'+i.product._id+'#reviews'}>Review product</Link>}
                     </div>
-                ))}
-            </div>
-        ))}
-      
-    </div>
-  )
+                    {i.unitMinor!=null && <p>{symbol}{(i.unitMinor*i.quantity/100).toFixed(2)}</p>}
+                </div>)}
+            </article>
+        })}
+    </section>
 }
-
-export default MyOrders

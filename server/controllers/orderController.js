@@ -1,189 +1,125 @@
-import Order from "../models/Order.js";
-import Product from "../models/Product.js";
-import stripe from "stripe"
-import User from "../models/User.js"
+import Stripe from 'stripe'
+import {randomUUID} from 'node:crypto'
+import Address from '../models/Address.js'
+import Order from '../models/Order.js'
+import {allowedOrigins} from '../configs/origins.js'
+import {createOrder, quoteCart, settleCheckout} from '../services/checkout.js'
+import {stripeLines} from '../services/pricing.js'
 
-// Place Order COD : /api/order/cod
-export const placeOrderCOD = async (req, res)=>{
+const stripe = () => new Stripe(process.env.STRIPE_SECRET_KEY)
+const fail = (res, error) => res.json({success:false, message:error.message})
+
+export async function getQuote(req,res) {
     try {
-        const { userId, items, address } = req.body;
-        if(!address || items.length === 0){
-            return res.json({success: false, message: "Invalid data"})
+        const quote = await quoteCart(req.body.items)
+        res.json({success:true, quote, key:randomUUID()})
+    } catch (error) { fail(res,error) }
+}
+
+async function placeOrder(req,res,online) {
+    let checkout
+    try {
+        const {userId,items,address,revision,key} = req.body
+        if (typeof address !== 'string' || !/^[a-f0-9]{24}$/.test(address) ||
+            typeof key !== 'string' || !/^[a-f0-9-]{36}$/.test(key)) throw new Error('Invalid checkout details')
+        const checkoutKey = userId + ':' + key
+        const existing = await Order.findOne({checkoutKey})
+        if (existing) {
+            if (existing.status === 'Expired') throw new Error('Checkout expired. Refresh your basket.')
+            if (existing.status === 'Awaiting payment') {
+                const prior = await stripe().checkout.sessions.retrieve(existing.stripeSessionId)
+                if (prior.status === 'open') return res.json({success:true,url:prior.url})
+                await settleCheckout(prior)
+                if (prior.payment_status !== 'paid') throw new Error('Review your payment status')
+            }
+            return res.json({success:true})
         }
-        // Calculate Amount Using Items
-        let amount = await items.reduce(async (acc, item)=>{
-            const product = await Product.findById(item.product);
-            return (await acc) + product.offerPrice * item.quantity;
-        }, 0)
-
-        // Add Tax Charge (2%)
-        amount += Math.floor(amount * 0.02);
-
-        await Order.create({
-            userId,
-            items,
-            amount,
-            address,
-            paymentType: "COD",
-        });
-
-        return res.json({success: true, message: "Order Placed Successfully" })
+        if (online) {
+            if (!await Address.exists({_id:address,userId})) throw new Error('Choose your own saved address')
+            const origin = req.headers.origin
+            if (!allowedOrigins.includes(origin)) throw new Error('Unrecognized checkout origin')
+            const quote = await quoteCart(items)
+            if (quote.revision !== revision) throw new Error('Prices changed. Review the new total.')
+            // The URL stays private until the inventory transaction commits.
+            checkout = await stripe().checkout.sessions.create({
+                mode:'payment', payment_method_types:['card'], line_items:stripeLines(quote),
+                expires_at: Math.floor(Date.now()/1000) + 31*60,
+                success_url: origin + '/loader?session_id={CHECKOUT_SESSION_ID}',
+                cancel_url: origin + '/loader?cancel=1&key=' + key,
+                metadata:{userId, checkoutKey}
+            })
+        }
+        await createOrder({userId,items,address,revision,checkoutKey},checkout)
+        res.json({success:true, url:checkout?.url})
     } catch (error) {
-        return res.json({ success: false, message: error.message });
+        if (checkout) await stripe().checkout.sessions.expire(checkout.id).catch(()=>{})
+        if (error.code === 11000) return res.json({success:false,message:'Order already submitted. Check My Orders.'})
+        fail(res,error)
     }
 }
 
-// Place Order Stripe : /api/order/stripe
-export const placeOrderStripe = async (req, res)=>{
+export const placeOrderCOD = (req,res) => placeOrder(req,res,false)
+export const placeOrderStripe = (req,res) => placeOrder(req,res,true)
+
+export async function syncCheckout(req,res) {
     try {
-        const { userId, items, address } = req.body;
-        const {origin} = req.headers;
-
-        if(!address || items.length === 0){
-            return res.json({success: false, message: "Invalid data"})
-        }
-
-        let productData = [];
-
-        // Calculate Amount Using Items
-        let amount = await items.reduce(async (acc, item)=>{
-            const product = await Product.findById(item.product);
-            productData.push({
-                name: product.name,
-                price: product.offerPrice,
-                quantity: item.quantity,
-            });
-            return (await acc) + product.offerPrice * item.quantity;
-        }, 0)
-
-        // Add Tax Charge (2%)
-        amount += Math.floor(amount * 0.02);
-
-       const order =  await Order.create({
-            userId,
-            items,
-            amount,
-            address,
-            paymentType: "Online",
-        });
-
-    // Stripe Gateway Initialize    
-    const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
-
-    // create line items for stripe
-
-     const line_items = productData.map((item)=>{
-        return {
-            price_data: {
-                currency: "usd",
-                product_data:{
-                    name: item.name,
-                },
-                unit_amount: Math.floor(item.price + item.price * 0.02)  * 100
-            },
-            quantity: item.quantity,
-        }
-     })
-
-     // create session
-     const session = await stripeInstance.checkout.sessions.create({
-        line_items,
-        mode: "payment",
-        success_url: `${origin}/loader?next=my-orders`,
-        cancel_url: `${origin}/cart`,
-        metadata: {
-            orderId: order._id.toString(),
-            userId,
-        }
-     })
-
-        return res.json({success: true, url: session.url });
-    } catch (error) {
-        return res.json({ success: false, message: error.message });
-    }
-}
-// Stripe Webhooks to Verify Payments Action : /stripe
-export const stripeWebhooks = async (request, response)=>{
-    // Stripe Gateway Initialize
-    const stripeInstance = new stripe(process.env.STRIPE_SECRET_KEY);
-
-    const sig = request.headers["stripe-signature"];
-    let event;
-
-    try {
-        event = stripeInstance.webhooks.constructEvent(
-            request.body,
-            sig,
-            process.env.STRIPE_WEBHOOK_SECRET
-        );
-    } catch (error) {
-        response.status(400).send(`Webhook Error: ${error.message}`)
-    }
-
-    // Handle the event
-    switch (event.type) {
-        case "payment_intent.succeeded":{
-            const paymentIntent = event.data.object;
-            const paymentIntentId = paymentIntent.id;
-
-            // Getting Session Metadata
-            const session = await stripeInstance.checkout.sessions.list({
-                payment_intent: paymentIntentId,
-            });
-
-            const { orderId, userId } = session.data[0].metadata;
-            // Mark Payment as Paid
-            await Order.findByIdAndUpdate(orderId, {isPaid: true})
-            // Clear user cart
-            await User.findByIdAndUpdate(userId, {cartItems: {}});
-            break;
-        }
-        case "payment_intent.payment_failed": {
-            const paymentIntent = event.data.object;
-            const paymentIntentId = paymentIntent.id;
-
-            // Getting Session Metadata
-            const session = await stripeInstance.checkout.sessions.list({
-                payment_intent: paymentIntentId,
-            });
-
-            const { orderId } = session.data[0].metadata;
-            await Order.findByIdAndDelete(orderId);
-            break;
-        }
-            
-    
-        default:
-            console.error(`Unhandled event type ${event.type}`)
-            break;
-    }
-    response.json({received: true});
+        const {userId,cancel,key} = req.body
+        const filter = cancel && typeof key === 'string' ? {checkoutKey:userId+':'+key}
+            : {stripeSessionId:typeof req.body.sessionId === 'string' ? req.body.sessionId : ''}
+        const order = await Order.findOne({userId,paymentType:'Online',...filter})
+        if (!order) throw new Error('Checkout not found')
+        const sessionId = order.stripeSessionId
+        if (order.status !== 'Awaiting payment') return res.json({success:true, paid:order.isPaid})
+        const sessions = stripe().checkout.sessions
+        let checkout = await sessions.retrieve(sessionId)
+        if (cancel && checkout.status === 'open') checkout = await sessions.expire(sessionId)
+        await settleCheckout(checkout)
+        res.json({success:true,paid:checkout.payment_status === 'paid'})
+    } catch (error) { fail(res,error) }
 }
 
-
-// Get Orders by User ID : /api/order/user
-export const getUserOrders = async (req, res)=>{
+export async function stripeWebhooks(req,res) {
+    let event
     try {
-        const { userId } = req.body;
-        const orders = await Order.find({
-            userId,
-            $or: [{paymentType: "COD"}, {isPaid: true}]
-        }).populate("items.product address").sort({createdAt: -1});
-        res.json({ success: true, orders });
+        event = stripe().webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET)
+    } catch {
+        return res.status(400).send('Invalid signature')
+    }
+    try {
+        if (['checkout.session.completed','checkout.session.expired','checkout.session.async_payment_succeeded'].includes(event.type)) {
+            await settleCheckout(event.data.object)
+        } else if (event.type === 'payment_intent.succeeded') {
+            // Continue supporting existing webhook subscriptions and pre-upgrade sessions.
+            const [checkout] = (await stripe().checkout.sessions.list({payment_intent:event.data.object.id})).data
+            if (checkout?.metadata?.orderId) {
+                await Order.updateOne({_id:checkout.metadata.orderId, paymentType:'Online',
+                    stripeSessionId:{$exists:false}}, {isPaid:true})
+            } else if (checkout) await settleCheckout(checkout)
+        }
+        res.json({received:true})
     } catch (error) {
-        res.json({ success: false, message: error.message });
+        console.error('Payment reconciliation failed',error.message)
+        res.sendStatus(500)
     }
 }
 
-
-// Get All Orders ( for seller / admin) : /api/order/seller
-export const getAllOrders = async (req, res)=>{
+async function listOrders(res,filter) {
     try {
-        const orders = await Order.find({
-            $or: [{paymentType: "COD"}, {isPaid: true}]
-        }).populate("items.product address").sort({createdAt: -1});
-        res.json({ success: true, orders });
-    } catch (error) {
-        res.json({ success: false, message: error.message });
-    }
+        const orders = await Order.find({...filter, $or:[{paymentType:'COD'},{isPaid:true}]})
+            .select('-checkoutKey -stripeSessionId').populate('items.product address').sort({createdAt:-1})
+        res.json({success:true,orders})
+    } catch (error) { fail(res,error) }
+}
+export const getUserOrders = (req,res)=>listOrders(res,{userId:req.body.userId})
+export const getAllOrders = (req,res)=>listOrders(res,{})
+
+export async function markDelivered(req,res) {
+    try {
+        const {id} = req.body
+        if (typeof id !== 'string') throw new Error('Invalid order')
+        const order = await Order.findOneAndUpdate({_id:id, status:'Order Placed',
+            $or:[{paymentType:'COD'},{isPaid:true}]}, {status:'Delivered',deliveredAt:new Date(),isPaid:true})
+        if (!order) throw new Error('Only confirmed orders can be delivered')
+        res.json({success:true})
+    } catch (error) { fail(res,error) }
 }

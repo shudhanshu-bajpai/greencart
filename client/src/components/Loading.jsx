@@ -1,27 +1,28 @@
-import React, { useEffect } from 'react'
-import { useAppContext } from '../context/AppContext'
-import { useLocation } from 'react-router-dom'
+import {useEffect} from 'react'
+import {useLocation} from 'react-router-dom'
+import {useAppContext} from '../context/AppContext'
+import toast from 'react-hot-toast'
 
-const Loading = () => {
-
-    const { navigate } = useAppContext()
-    let { search } = useLocation()
-    const query = new URLSearchParams(search)
-    const nextUrl = query.get('next');
-
+export default function Loading() {
+    const {navigate,axios,fetchUser,fetchProducts,authReady,user} = useAppContext()
+    const {search} = useLocation()
+    const signedIn = Boolean(user)
     useEffect(()=>{
-        if(nextUrl){
-            setTimeout(()=>{
-                navigate(`/${nextUrl}`)
-            },5000)
-        }
-    },[nextUrl])
-
-  return (
-    <div className='flex justify-center items-center h-screen'>
-      <div className='animate-spin rounded-full h-24 w-24 border-4 border-gray-300 border-t-primary'></div>
-    </div>
-  )
+        if (!authReady) return
+        const query = new URLSearchParams(search)
+        const sessionId = query.get('session_id')
+        const key = query.get('key')
+        if ((!sessionId && !key) || !signedIn) return navigate('/my-orders',{replace:true})
+        const cancel = query.has('cancel')
+        axios.post('/api/order/sync',{sessionId,key,cancel}).then(async ({data})=>{
+            if (!data.success) throw new Error(data.message)
+            await Promise.all([fetchUser(),fetchProducts()])
+            if (!data.paid && !cancel) toast('Payment is still being confirmed')
+            navigate(cancel && !data.paid ? '/cart' : '/my-orders',{replace:true})
+        }).catch(()=>{
+            toast.error('Could not confirm payment. Check your orders before retrying.')
+            navigate('/my-orders',{replace:true})
+        })
+    },[axios,authReady,fetchProducts,fetchUser,navigate,search,signedIn])
+    return <p className="my-24 text-center">Checking payment status…</p>
 }
-
-export default Loading

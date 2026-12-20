@@ -29,7 +29,7 @@ export const register = async (req, res)=>{
             maxAge: 7 * 24 * 60 * 60 * 1000, // Cookie expiration time
         })
 
-        return res.json({success: true, user: {email: user.email, name: user.name}})
+        return res.json({success: true, user: {_id:user._id, email:user.email, name:user.name, cartItems:user.cartItems}})
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message });
@@ -64,7 +64,7 @@ export const login = async (req, res)=>{
             maxAge: 7 * 24 * 60 * 60 * 1000,
         })
 
-        return res.json({success: true, user: {email: user.email, name: user.name}})
+        return res.json({success: true, user: {_id:user._id, email:user.email, name:user.name, cartItems:user.cartItems}})
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message });

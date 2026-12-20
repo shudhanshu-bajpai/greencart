@@ -1,75 +1,55 @@
-import React, { useEffect, useState } from 'react'
-import { useAppContext } from '../../context/AppContext'
-import { assets, dummyOrders } from '../../assets/assets'
+import {useCallback,useEffect,useState} from 'react'
+import {useAppContext} from '../../context/AppContext'
 import toast from 'react-hot-toast'
 
-const Orders = () => {
-    const {currency, axios} = useAppContext()
-    const [orders, setOrders] = useState([])
-
-    const fetchOrders = async () =>{
+export default function Orders() {
+    const {currency,axios,fetchProducts} = useAppContext()
+    const [orders,setOrders] = useState([])
+    const [saving,setSaving] = useState('')
+    const load = useCallback(async ()=>{
         try {
-            const { data } = await axios.get('/api/order/seller');
-            if(data.success){
-                setOrders(data.orders)
-            }else{
-                toast.error(data.message)
-            }
-        } catch (error) {
-            toast.error(error.message)
-        }
-    };
+            const {data} = await axios.get('/api/order/seller')
+            if (!data.success) throw new Error(data.message)
+            setOrders(data.orders)
+        } catch (error) {toast.error(error.message)}
+    },[axios])
+    useEffect(()=>{load()},[load])
 
+    async function deliver(order) {
+        const cod = order.paymentType==='COD'
+        if (!window.confirm(cod?'Confirm delivery and receipt of cash?':'Confirm this order was delivered?')) return
+        setSaving(order._id)
+        try {
+            const {data} = await axios.post('/api/order/deliver',{id:order._id})
+            if (!data.success) throw new Error(data.message)
+            await Promise.all([load(),fetchProducts()])
+            toast.success('Delivery confirmed')
+        } catch (error) {toast.error(error.message)}
+        finally {setSaving('')}
+    }
 
-    useEffect(()=>{
-        fetchOrders();
-    },[])
-
-
-  return (
-    <div className='no-scrollbar flex-1 h-[95vh] overflow-y-scroll'>
-    <div className="md:p-10 p-4 space-y-4">
-            <h2 className="text-lg font-medium">Orders List</h2>
-            {orders.map((order, index) => (
-                <div key={index} className="flex flex-col md:items-center md:flex-row gap-5 justify-between p-5 max-w-4xl rounded-md border border-gray-300">
-
-                    <div className="flex gap-5 max-w-80">
-                        <img className="w-12 h-12 object-cover" src={assets.box_icon} alt="boxIcon" />
-                        <div>
-                            {order.items.map((item, index) => (
-                                <div key={index} className="flex flex-col">
-                                    <p className="font-medium">
-                                        {item.product.name}{" "} 
-                                        <span className="text-primary">x {item.quantity}</span>
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="text-sm md:text-base text-black/60">
-                        <p className='text-black/80'>
-                        {order.address.firstName} {order.address.lastName}</p>
-
-                        <p>{order.address.street}, {order.address.city}</p>
-                        <p> {order.address.state}, {order.address.zipcode}, {order.address.country}</p>
-                        <p></p>
-                        <p>{order.address.phone}</p>
-                    </div>
-
-                    <p className="font-medium text-lg my-auto">
-                    {currency}{order.amount}</p>
-
-                    <div className="flex flex-col text-sm md:text-base text-black/60">
-                        <p>Method: {order.paymentType}</p>
-                        <p>Date: {new Date(order.createdAt).toLocaleDateString()}</p>
-                        <p>Payment: {order.isPaid ? "Paid" : "Pending"}</p>
-                    </div>
+    return <section className="min-w-0 flex-1 max-w-5xl p-4 md:p-10">
+        <h1 className="text-xl font-medium mb-5">Orders</h1>
+        {orders.map(order=>{
+            const a = order.address
+            return <article key={order._id} className="border border-gray-200 rounded-xl p-4 mb-4 text-sm space-y-3">
+                <div className="flex justify-between gap-2 flex-wrap font-medium">
+                    <p className="break-all">#{order._id}</p>
+                    <p>{order.status} · {new Date(order.createdAt).toLocaleDateString()}</p>
                 </div>
-            ))}
-        </div>
-        </div>
-  )
+                <div className="grid gap-3 md:grid-cols-3">
+                    <div>{order.items.map(i=><p key={i._id}>
+                        {i.name || i.product?.name || 'Unavailable item'} {i.packSize && '('+i.packSize+' '+i.unit+')'} × {i.quantity}
+                    </p>)}</div>
+                    {a && <div><p>{a.firstName} {a.lastName}</p><p>{a.street}, {a.city}, {a.state}, {a.zipcode}, {a.country}</p><p>{a.phone}</p></div>}
+                    <div><p>{order.currency || currency} {order.amount.toFixed(2)}</p>
+                        <p>{order.paymentType} · {order.isPaid?'Paid':'Payment due'}</p></div>
+                </div>
+                {order.status==='Order Placed' && <button disabled={Boolean(saving)} onClick={()=>deliver(order)}
+                    className="text-white bg-emerald-700 rounded-lg px-4 py-2 cursor-pointer">
+                    {order.paymentType==='COD'?'Confirm delivery & cash collected':'Mark delivered'}
+                </button>}
+            </article>
+        })}
+    </section>
 }
-
-export default Orders

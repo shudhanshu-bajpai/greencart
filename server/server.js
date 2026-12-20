@@ -1,8 +1,9 @@
+import 'dotenv/config';
+import {allowedOrigins} from './configs/origins.js'
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import cors from 'cors';
 import connectDB from './configs/db.js';
-import 'dotenv/config';
 import userRouter from './routes/userRoute.js';
 import sellerRouter from './routes/sellerRoute.js';
 import connectCloudinary from './configs/cloudinary.js';
@@ -17,9 +18,6 @@ const port = process.env.PORT || 4000;
 
 await connectDB()
 await connectCloudinary()
-
-// Allow multiple origins
-const allowedOrigins = ['http://localhost:5173', 'https://greencart-frontend-pink.vercel.app']
 
 app.post('/stripe', express.raw({type: 'application/json'}), stripeWebhooks)
 

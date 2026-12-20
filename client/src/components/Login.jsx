@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 
 const Login = () => {
 
-    const {setShowUserLogin, setUser, axios, navigate} = useAppContext()
+    const {setShowUserLogin, setUser, axios, saveCart, cartItems} = useAppContext()
 
     const [state, setState] = React.useState("login");
     const [name, setName] = React.useState("");
@@ -19,7 +19,7 @@ const Login = () => {
                 name, email, password
             });
             if (data.success){
-                navigate('/')
+                saveCart({...data.user.cartItems,...cartItems},data.user)
                 setUser(data.user)
                 setShowUserLogin(false)
             }else{

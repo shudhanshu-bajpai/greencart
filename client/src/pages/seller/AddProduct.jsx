@@ -1,114 +1,90 @@
-import React, { useState } from 'react'
-import { assets, categories } from '../../assets/assets';
-import { useAppContext } from '../../context/AppContext';
-import toast from 'react-hot-toast';
+import {useState} from 'react'
+import {categories} from '../../assets/assets'
+import {useAppContext} from '../../context/AppContext'
+import toast from 'react-hot-toast'
 
-const AddProduct = () => {
+const input = 'block w-full mt-1 bg-white rounded-lg px-3 py-2 border border-gray-300 outline-emerald-600'
+const numericFields = [
+    ['price','List price',0.01,0.01],['offerPrice','Selling price',0.01,0.01],
+    ['stock','Available packs',0,1],['lowStockThreshold','Low stock alert',0,1]
+]
 
-    const [files, setFiles] = useState([]);
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [category, setCategory] = useState('');
-    const [price, setPrice] = useState('');
-    const [offerPrice, setOfferPrice] = useState('');
-
-    const {axios} = useAppContext()
-
-    const onSubmitHandler = async (event) => {
+export function ProductForm({product,onClose}) {
+    const {axios,fetchProducts} = useAppContext()
+    const [busy,setBusy] = useState(false)
+    const [unit,setUnit] = useState(product?.unit || 'g')
+    async function submit(event) {
+        event.preventDefault()
+        const form = event.currentTarget
+        const fields = new FormData(form)
+        const data = Object.fromEntries(fields)
+        delete data.images
+        data.description = data.description.split('\n').map(s=>s.trim()).filter(Boolean)
+        for (const key of ['packSize','price','offerPrice','stock','lowStockThreshold']) data[key] = Number(data[key])
+        if (data.offerPrice>data.price) return toast.error('Selling price cannot exceed list price')
+        const files = fields.getAll('images')
+        if (files.length>4) return toast.error('Select up to four images')
+        setBusy(true)
         try {
-            event.preventDefault();
-
-            const productData = {
-                name,
-                description: description.split('\n'),
-                category,
-                price,
-                offerPrice
+            let response
+            if (product) {
+                response = await axios.post('/api/product/edit',{...data,id:product._id,updatedAt:product.updatedAt})
+            } else {
+                const body = new FormData()
+                body.append('productData',JSON.stringify(data))
+                for (const file of files) body.append('images',file)
+                response = await axios.post('/api/product/add',body)
             }
-
-            const formData = new FormData();
-            formData.append('productData', JSON.stringify(productData));
-            for (let i = 0; i < files.length; i++) {
-                formData.append('images', files[i])
-            }
-
-            const {data} = await axios.post('/api/product/add', formData)
-
-            if (data.success){
-                toast.success(data.message);
-                setName('');
-                setDescription('')
-                setCategory('')
-                setPrice('')
-                setOfferPrice('')
-                setFiles([])
-            }else{
-                toast.error(data.message)
-            }
-
+            if (!response.data.success) throw new Error(response.data.message)
+            toast.success(response.data.message)
+            if (product) onClose()
+            else {form.reset();setUnit('g')}
+            await fetchProducts()
         } catch (error) {
             toast.error(error.message)
-        }
-        
-      }
-
-  return (
-    <div className="no-scrollbar flex-1 h-[95vh] overflow-y-scroll flex flex-col justify-between">
-            <form onSubmit={onSubmitHandler} className="md:p-10 p-4 space-y-5 max-w-lg">
-                <div>
-                    <p className="text-base font-medium">Product Image</p>
-                    <div className="flex flex-wrap items-center gap-3 mt-2">
-                        {Array(4).fill('').map((_, index) => (
-                            <label key={index} htmlFor={`image${index}`}>
-
-                                <input onChange={(e)=>{
-                                    const updatedFiles = [...files];
-                                    updatedFiles[index] = e.target.files[0]
-                                    setFiles(updatedFiles)
-                                }}
-                                type="file" id={`image${index}`} hidden />
-
-                                <img className="max-w-24 cursor-pointer" src={files[index] ? URL.createObjectURL(files[index]) : assets.upload_area} alt="uploadArea" width={100} height={100} />
-                            </label>
-                        ))}
-                    </div>
-                </div>
-                <div className="flex flex-col gap-1 max-w-md">
-                    <label className="text-base font-medium" htmlFor="product-name">Product Name</label>
-                    <input onChange={(e)=> setName(e.target.value)} value={name}
-                     id="product-name" type="text" placeholder="Type here" className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500/40" required />
-                </div>
-                <div className="flex flex-col gap-1 max-w-md">
-                    <label className="text-base font-medium" htmlFor="product-description">Product Description</label>
-                    <textarea onChange={(e)=> setDescription(e.target.value)} value={description}
-                     id="product-description" rows={4} className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500/40 resize-none" placeholder="Type here"></textarea>
-                </div>
-                <div className="w-full flex flex-col gap-1">
-                    <label className="text-base font-medium" htmlFor="category">Category</label>
-                    <select onChange={(e)=> setCategory(e.target.value)} value={category} 
-                    id="category" className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500/40">
-                        <option value="">Select Category</option>
-                        {categories.map((item, index)=>(
-                            <option key={index} value={item.path}>{item.path}</option>
-                        ))}
-                    </select>
-                </div>
-                <div className="flex items-center gap-5 flex-wrap">
-                    <div className="flex-1 flex flex-col gap-1 w-32">
-                        <label className="text-base font-medium" htmlFor="product-price">Product Price</label>
-                        <input onChange={(e)=> setPrice(e.target.value)} value={price}
-                         id="product-price" type="number" placeholder="0" className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500/40" required />
-                    </div>
-                    <div className="flex-1 flex flex-col gap-1 w-32">
-                        <label className="text-base font-medium" htmlFor="offer-price">Offer Price</label>
-                        <input onChange={(e)=> setOfferPrice(e.target.value)} value={offerPrice} 
-                        id="offer-price" type="number" placeholder="0" className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500/40" required />
-                    </div>
-                </div>
-                <button className="px-8 py-2.5 bg-primary text-white font-medium rounded cursor-pointer">ADD</button>
-            </form>
+            if (product) await fetchProducts()
+        } finally {setBusy(false)}
+    }
+    return <form onSubmit={submit} className="space-y-4 text-sm">
+        {!product && <label className="block">Product images (1–4)
+            <input required className={input} type="file" name="images" accept="image/*" multiple/>
+        </label>}
+        <label className="block">Product name
+            <input className={input} name="name" defaultValue={product?.name} required maxLength={100}/>
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+            <label>Brand (optional)<input className={input} name="brand" defaultValue={product?.brand} maxLength={80}/></label>
+            <label>Category<select className={input} name="category" required defaultValue={product?.category || ''}>
+                <option value="">Select category</option>
+                {product && !categories.some(c=>c.path===product.category) && <option>{product.category}</option>}
+                {categories.map(c=><option key={c.path}>{c.path}</option>)}
+            </select></label>
+            <label>Pack size<input className={input} type="number" name="packSize" min={unit==='pcs'?1:0.001}
+                step={unit==='pcs'?1:0.001} required defaultValue={product?.packSize}/></label>
+            <label>Unit<select name="unit" className={input} value={unit} onChange={e=>setUnit(e.target.value)}>
+                {['g','kg','ml','L','pcs'].map(u=><option key={u}>{u}</option>)}
+            </select></label>
+            {numericFields.map(([key,label,min,step])=><label key={key}>{label}
+                <input className={input} type="number" name={key} min={min} max={1000000} step={step}
+                    required defaultValue={product?.[key] ?? (key==='lowStockThreshold'?5:'')}/>
+            </label>)}
         </div>
-  )
+        {product?.reserved>0 && <p>{product.reserved} packs held for payment. Exclude these from the available count.</p>}
+        <label className="block">Description (one point per line)
+            <textarea className={input} rows={3} name="description" defaultValue={product?.description?.join('\n')}/>
+        </label>
+        <div className="flex gap-4">
+            <button disabled={busy} className="rounded-lg bg-emerald-700 text-white px-5 py-2.5 cursor-pointer">
+                {busy?'Saving…':product?'Save changes':'Add product'}
+            </button>
+            {product && <button type="button" onClick={onClose}>Cancel</button>}
+        </div>
+    </form>
 }
 
-export default AddProduct
+export default function AddProduct() {
+    return <div className="p-4 md:p-10 max-w-xl w-full min-w-0">
+        <h1 className="text-xl font-medium mb-5">Add product</h1>
+        <ProductForm/>
+    </div>
+}

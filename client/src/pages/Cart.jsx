@@ -1,203 +1,133 @@
-import { useEffect, useState } from "react";
-import { useAppContext } from "../context/AppContext";
-import { assets } from "../assets/assets";
-import toast from "react-hot-toast";
+import {useEffect, useMemo, useState} from 'react'
+import toast from 'react-hot-toast'
+import {useAppContext} from '../context/AppContext'
 
-const Cart = () => {
-    const {products, currency, cartItems, removeFromCart, getCartCount, updateCartItem, navigate, getCartAmount, axios, user, setCartItems} = useAppContext()
-    const [cartArray, setCartArray] = useState([])
-    const [addresses, setAddresses] = useState([])
-    const [showAddress, setShowAddress] = useState(false)
-    const [selectedAddress, setSelectedAddress] = useState(null)
-    const [paymentOption, setPaymentOption] = useState("COD")
-
-    const getCart = ()=>{
-        let tempArray = []
-        for(const key in cartItems){
-            const product = products.find((item)=>item._id === key)
-            product.quantity = cartItems[key]
-            tempArray.push(product)
-        }
-        setCartArray(tempArray)
-    }
-
-    const getUserAddress = async ()=>{
-        try {
-            const {data} = await axios.get('/api/address/get');
-            if (data.success){
-                setAddresses(data.addresses)
-                if(data.addresses.length > 0){
-                    setSelectedAddress(data.addresses[0])
-                }
-            }else{
-                toast.error(data.message)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-    }
-
-    const placeOrder = async ()=>{
-        try {
-            if(!selectedAddress){
-                return toast.error("Please select an address")
-            }
-
-            // Place Order with COD
-            if(paymentOption === "COD"){
-                const {data} = await axios.post('/api/order/cod', {
-                    userId: user._id,
-                    items: cartArray.map(item=> ({product: item._id, quantity: item.quantity})),
-                    address: selectedAddress._id
-                })
-
-                if(data.success){
-                    toast.success(data.message)
-                    setCartItems({})
-                    navigate('/my-orders')
-                }else{
-                    toast.error(data.message)
-                }
-            }else{
-                // Place Order with Stripe
-                const {data} = await axios.post('/api/order/stripe', {
-                    userId: user._id,
-                    items: cartArray.map(item=> ({product: item._id, quantity: item.quantity})),
-                    address: selectedAddress._id
-                })
-
-                if(data.success){
-                    window.location.replace(data.url)
-                }else{
-                    toast.error(data.message)
-                }
-            }
-        } catch (error) {
-            toast.error(error.message)
-        }
-    }
+export default function Cart() {
+    const {products,cartItems,updateCartItem,navigate,axios,user,authReady,setShowUserLogin,
+        setCartItems,fetchProducts,flushCart} = useAppContext()
+    const [addresses,setAddresses] = useState([])
+    const [address,setAddress] = useState('')
+    const [method,setMethod] = useState('cod')
+    const [busy,setBusy] = useState(false)
+    const [result,setResult] = useState(null)
+    const [retry,setRetry] = useState(0)
+    const items = useMemo(()=>Object.entries(cartItems).map(([product,quantity])=>({product,quantity})),[cartItems])
 
     useEffect(()=>{
-        if(products.length > 0 && cartItems){
-            getCart()
-        }
-    },[products, cartItems])
-
+        let active = true
+        setAddress('')
+        setAddresses([])
+        if (user) axios.get('/api/address/get').then(({data})=>{
+            if (!active) return
+            if (!data.success) throw new Error(data.message)
+            setAddresses(data.addresses)
+            setAddress(data.addresses.at(-1)?._id || '')
+        }).catch(error=>toast.error(error.message))
+        return ()=>{active=false}
+    },[axios,user])
 
     useEffect(()=>{
-        if(user){
-            getUserAddress()
-        }
-    },[user])
-    
-    return products.length > 0 && cartItems ? (
-        <div className="flex flex-col md:flex-row mt-16">
-            <div className='flex-1 max-w-4xl'>
-                <h1 className="text-3xl font-medium mb-6">
-                    Shopping Cart <span className="text-sm text-primary">{getCartCount()} Items</span>
-                </h1>
+        if (!items.length) return
+        const controller = new AbortController()
+        axios.post('/api/order/quote',{items},{signal:controller.signal}).then(({data})=>{
+            if (!controller.signal.aborted) setResult({...data,items,retry})
+        }).catch(()=>{
+            if (!controller.signal.aborted) setResult({items,retry,message:'Could not load your total.'})
+        })
+        return ()=>controller.abort()
+    },[axios,items,retry])
 
-                <div className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 text-base font-medium pb-3">
-                    <p className="text-left">Product Details</p>
-                    <p className="text-center">Subtotal</p>
-                    <p className="text-center">Action</p>
-                </div>
+    const current = result?.items === items && result.retry === retry ? result : null
+    const quote = current?.quote
+    const money = n => (quote.currency === 'INR' ? '₹' : '$') + (n/100).toFixed(2)
+    const refresh = ()=>{setRetry(n=>n+1);fetchProducts()}
 
-                {cartArray.map((product, index) => (
-                    <div key={index} className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 items-center text-sm md:text-base font-medium pt-3">
-                        <div className="flex items-center md:gap-6 gap-3">
-                            <div onClick={()=>{
-                                navigate(`/products/${product.category.toLowerCase()}/${product._id}`); scrollTo(0,0)
-                            }} className="cursor-pointer w-24 h-24 flex items-center justify-center border border-gray-300 rounded">
-                                <img className="max-w-full h-full object-cover" src={product.image[0]} alt={product.name} />
-                            </div>
-                            <div>
-                                <p className="hidden md:block font-semibold">{product.name}</p>
-                                <div className="font-normal text-gray-500/70">
-                                    <p>Weight: <span>{product.weight || "N/A"}</span></p>
-                                    <div className='flex items-center'>
-                                        <p>Qty:</p>
-                                        <select onChange={e => updateCartItem(product._id, Number(e.target.value))}  value={cartItems[product._id]} className='outline-none'>
-                                            {Array(cartItems[product._id] > 9 ? cartItems[product._id] : 9).fill('').map((_, index) => (
-                                                <option key={index} value={index + 1}>{index + 1}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
+    async function checkout() {
+        if (!user) return setShowUserLogin(true)
+        if (!address) return navigate('/add-address')
+        if (!quote || busy) return
+        setBusy(true)
+        try {
+            await flushCart()
+            const {data} = await axios.post('/api/order/'+method,{items,address,revision:quote.revision,key:current.key})
+            if (!data.success) {
+                refresh()
+                return toast.error(data.message)
+            }
+            if (data.url) return window.location.assign(data.url)
+            setCartItems({})
+            fetchProducts()
+            toast.success('Order placed')
+            navigate('/my-orders')
+        } catch {
+            toast.error('Unable to confirm checkout. Check My Orders before retrying.')
+        } finally {setBusy(false)}
+    }
+
+    if (!authReady) return <p className="my-16">Loading basket…</p>
+    if (!items.length) return <div className="py-16 text-center">
+        <h1 className="text-2xl font-medium">Your cart is empty</h1>
+        <button className="mt-5 text-emerald-700 underline" onClick={()=>navigate('/products')}>Browse products</button>
+    </div>
+
+    return <div className="grid gap-10 lg:grid-cols-[1fr_340px] mt-12 items-start">
+        <section className="min-w-0">
+            <h1 className="text-3xl font-medium mb-5">Shopping cart</h1>
+            {items.map(({product:id,quantity},index)=>{
+                const p = products.find(product=>product._id === id)
+                const line = quote?.items[index]
+                const limit = p?.inStock ? Math.min(p.stock ?? 999,999) : 0
+                return <div key={id} className="flex gap-4 py-5 border-b border-gray-200 items-center">
+                    {p && <img src={p.image[0]} className="w-16 md:w-24 rounded border border-gray-200" alt=""/>}
+                    <div className="min-w-0 flex-1">
+                        <p className="font-medium">{line?.name || p?.name || 'Unavailable product'}</p>
+                        {p?.packSize && <p className="text-sm text-gray-500">{[p.brand,p.packSize+' '+p.unit].filter(Boolean).join(' · ')}</p>}
+                        {quantity>limit && <p className="text-red-700 text-sm">{limit ? 'Only '+limit+' available' : 'Unavailable'}</p>}
+                        <div className="flex flex-wrap gap-3 mt-2 items-center text-sm">
+                            <select aria-label={'Quantity for '+p?.name} disabled={busy || !limit}
+                                className="border border-gray-300 rounded p-1" value={quantity}
+                                onChange={e=>updateCartItem(id,Number(e.target.value))}>
+                                {Array.from({length:Math.min(999,Math.max(Math.min(limit,Math.max(10,quantity+5)),quantity))},(_,i)=>
+                                    <option key={i} value={i+1} disabled={i+1>limit}>{i+1}</option>)}
+                            </select>
+                            <button disabled={busy} className="text-emerald-700 underline" onClick={()=>updateCartItem(id,0)}>Remove</button>
                         </div>
-                        <p className="text-center">{currency}{product.offerPrice * product.quantity}</p>
-                        <button onClick={()=> removeFromCart(product._id)} className="cursor-pointer mx-auto">
-                            <img src={assets.remove_icon} alt="remove" className="inline-block w-6 h-6" />
-                        </button>
-                    </div>)
-                )}
-
-                <button onClick={()=> {navigate("/products"); scrollTo(0,0)}} className="group cursor-pointer flex items-center mt-8 gap-2 text-primary font-medium">
-                    <img className="group-hover:-translate-x-1 transition" src={assets.arrow_right_icon_colored} alt="arrow" />
-                    Continue Shopping
-                </button>
-
-            </div>
-
-            <div className="max-w-[360px] w-full bg-gray-100/40 p-5 max-md:mt-16 border border-gray-300/70">
-                <h2 className="text-xl md:text-xl font-medium">Order Summary</h2>
-                <hr className="border-gray-300 my-5" />
-
-                <div className="mb-6">
-                    <p className="text-sm font-medium uppercase">Delivery Address</p>
-                    <div className="relative flex justify-between items-start mt-2">
-                        <p className="text-gray-500">{selectedAddress ? `${selectedAddress.street}, ${selectedAddress.city}, ${selectedAddress.state}, ${selectedAddress.country}` : "No address found"}</p>
-                        <button onClick={() => setShowAddress(!showAddress)} className="text-primary hover:underline cursor-pointer">
-                            Change
-                        </button>
-                        {showAddress && (
-                            <div className="absolute top-12 py-1 bg-white border border-gray-300 text-sm w-full">
-                               {addresses.map((address, index)=>(
-                                <p onClick={() => {setSelectedAddress(address); setShowAddress(false)}} className="text-gray-500 p-2 hover:bg-gray-100">
-                                    {address.street}, {address.city}, {address.state}, {address.country}
-                                </p>
-                            )) }
-                                <p onClick={() => navigate("/add-address")} className="text-primary text-center cursor-pointer p-2 hover:bg-primary/10">
-                                    Add address
-                                </p>
-                            </div>
-                        )}
                     </div>
-
-                    <p className="text-sm font-medium uppercase mt-6">Payment Method</p>
-
-                    <select onChange={e => setPaymentOption(e.target.value)} className="w-full border border-gray-300 bg-white px-3 py-2 mt-2 outline-none">
-                        <option value="COD">Cash On Delivery</option>
-                        <option value="Online">Online Payment</option>
-                    </select>
+                    {line && <span>{money(line.unitMinor*quantity)}</span>}
                 </div>
-
-                <hr className="border-gray-300" />
-
-                <div className="text-gray-500 mt-4 space-y-2">
-                    <p className="flex justify-between">
-                        <span>Price</span><span>{currency}{getCartAmount()}</span>
-                    </p>
-                    <p className="flex justify-between">
-                        <span>Shipping Fee</span><span className="text-green-600">Free</span>
-                    </p>
-                    <p className="flex justify-between">
-                        <span>Tax (2%)</span><span>{currency}{getCartAmount() * 2 / 100}</span>
-                    </p>
-                    <p className="flex justify-between text-lg font-medium mt-3">
-                        <span>Total Amount:</span><span>
-                            {currency}{getCartAmount() + getCartAmount() * 2 / 100}</span>
-                    </p>
-                </div>
-
-                <button onClick={placeOrder} className="w-full py-3 mt-6 cursor-pointer bg-primary text-white font-medium hover:bg-primary-dull transition">
-                    {paymentOption === "COD" ? "Place Order" : "Proceed to Checkout"}
-                </button>
+            })}
+            <button onClick={()=>navigate('/products')} className="mt-6 text-emerald-700">Continue shopping</button>
+        </section>
+        <section className="bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-5">
+            <h2 className="text-xl font-medium">Order summary</h2>
+            {user && <div>
+                <label className="block font-medium mb-2" htmlFor="address">Delivery address</label>
+                {addresses.length>0 && <select className="border w-full rounded p-2 bg-white" id="address" value={address}
+                    disabled={busy} onChange={e=>setAddress(e.target.value)}>
+                    {addresses.map(a=><option key={a._id} value={a._id}>{a.street}, {a.city}, {a.state}, {a.zipcode}</option>)}
+                </select>}
+                <button onClick={()=>navigate('/add-address')} className="mt-2 text-emerald-700 text-sm">+ Add address</button>
+            </div>}
+            <label className="block font-medium">Payment method
+                <select className="w-full bg-white border rounded p-2 mt-2 font-normal" value={method} disabled={busy}
+                    onChange={e=>setMethod(e.target.value)}>
+                    <option value="cod">Cash on delivery</option><option value="stripe">Online payment</option>
+                </select>
+            </label>
+            <div aria-live="polite" className="space-y-2 border-t border-gray-200 pt-4">
+                {quote ? <>
+                    <p className="flex justify-between">Subtotal <span>{money(quote.subtotalMinor)}</span></p>
+                    <p className="flex justify-between">Shipping <span>Free</span></p>
+                    <p className="flex justify-between">Tax (2%) <span>{money(quote.taxMinor)}</span></p>
+                    <p className="flex justify-between text-lg font-medium">Total <span>{money(quote.totalMinor)}</span></p>
+                </> : current ? <><p className="text-red-700">{current.message}</p>
+                    <button className="underline" onClick={refresh}>Refresh basket</button></> : 'Checking total…'}
             </div>
-        </div>
-    ) : null
+            <button onClick={checkout} disabled={busy || !quote}
+                className="w-full py-3 rounded-lg bg-emerald-700 text-white disabled:opacity-50 cursor-pointer">
+                {busy ? 'Processing…' : !user ? 'Sign in to checkout' : !address ? 'Add delivery address' :
+                    method==='cod' ? 'Place order' : 'Proceed to checkout'}
+            </button>
+        </section>
+    </div>
 }
-
-export default Cart;

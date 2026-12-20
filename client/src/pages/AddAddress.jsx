@@ -17,7 +17,7 @@ const InputField = ({ type, placeholder, name, handleChange, address })=>(
 
 const AddAddress = () => {
 
-    const {axios, user, navigate} = useAppContext();
+    const {axios, user, navigate, authReady} = useAppContext();
 
     const [address, setAddress] = useState({
         firstName: '',
@@ -38,7 +38,7 @@ const AddAddress = () => {
             ...prevAddress,
             [name]: value,
         }))
-        console.log(address);
+
         
     }
 
@@ -61,10 +61,10 @@ const AddAddress = () => {
     }
 
     useEffect(()=>{
-        if(!user){
+        if(authReady && !user){
             navigate('/cart')
         }
-    },[])
+    },[authReady,user,navigate])
 
   return (
     <div className='mt-16 pb-16'>
