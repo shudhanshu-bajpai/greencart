@@ -8,6 +8,7 @@ import Product from '../models/Product.js'
 import Address from '../models/Address.js'
 import Order from '../models/Order.js'
 import Review from '../models/Review.js'
+import {purchaseHistory,planGuest} from '../controllers/planController.js'
 import {catalog,editProduct} from '../controllers/productController.js'
 import {markDelivered,stripeWebhooks} from '../controllers/orderController.js'
 import {saveReview,reviews} from '../controllers/reviewController.js'
@@ -123,6 +124,12 @@ test('checkout, inventory and reviews on a local replica set', {skip: !uri}, asy
     await Order.create({userId,address,amount:300,paymentType:'Online',isPaid:true,status:'Order Placed',
         items:[{product,quantity:10}]})
     assert.deepEqual((await catalog()).bestSellers,[other.id,product])
+    const history = await purchaseHistory(userId)
+    assert.equal(history.get(product),1)
+    assert.equal(history.get(other.id),1)
+    assert.equal((await purchaseHistory('another')).size,0)
+    const guest = await call(planGuest,{text:'milk',userId})
+    assert.equal(guest.plan.rows[0].selected.usual,0)
     await assert.rejects(Product.create({...fields,stock:-1}))
     await assert.rejects(Product.create({...fields,stock:1.2}))
     await assert.rejects(Product.create({...fields,offerPrice:100}))

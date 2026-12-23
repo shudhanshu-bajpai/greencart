@@ -25,6 +25,10 @@ export function validateItems(items) {
     }
 }
 
+export function taxFor(subtotalMinor) {
+    return Math.round(subtotalMinor * 2 / 100)
+}
+
 export function makeQuote(items, products) {
     validateItems(items)
     const currency = storeCurrency()
@@ -38,7 +42,7 @@ export function makeQuote(items, products) {
             packSize: p.packSize, unit: p.unit, unitMinor: minorUnits(p.offerPrice), tracked: p.stock != null }
     })
     const subtotalMinor = lines.reduce((sum, line) => sum + line.unitMinor * line.quantity, 0)
-    const taxMinor = Math.round(subtotalMinor * 2 / 100)
+    const taxMinor = taxFor(subtotalMinor)
     const totalMinor = subtotalMinor + taxMinor
     if (!Number.isSafeInteger(totalMinor) || totalMinor > 99999999) throw new Error('Order total exceeds checkout limit')
     const quote = { items: lines, currency, subtotalMinor, taxMinor, totalMinor }

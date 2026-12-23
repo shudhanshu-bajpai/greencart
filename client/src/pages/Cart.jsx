@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from 'react'
+import {Link} from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {useAppContext} from '../context/AppContext'
 
@@ -68,11 +69,15 @@ export default function Cart() {
     if (!items.length) return <div className="py-16 text-center">
         <h1 className="text-2xl font-medium">Your cart is empty</h1>
         <button className="mt-5 text-emerald-700 underline" onClick={()=>navigate('/products')}>Browse products</button>
+        <Link className="ml-4 text-emerald-700 underline" to="/smart-list">Try Smart List</Link>
     </div>
 
     return <div className="grid gap-10 lg:grid-cols-[1fr_340px] mt-12 items-start">
         <section className="min-w-0">
-            <h1 className="text-3xl font-medium mb-5">Shopping cart</h1>
+            <div className="flex flex-wrap gap-3 justify-between items-center mb-5">
+                <h1 className="text-3xl font-medium">Shopping cart</h1>
+                <Link to="/smart-list" className="text-emerald-800 underline">Add a grocery list</Link>
+            </div>
             {items.map(({product:id,quantity},index)=>{
                 const p = products.find(product=>product._id === id)
                 const line = quote?.items[index]

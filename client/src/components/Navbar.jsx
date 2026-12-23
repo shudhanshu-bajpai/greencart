@@ -40,10 +40,10 @@ const Navbar = () => {
         <img className="h-9" src={assets.logo} alt="logo" />
       </NavLink>
 
-      <div className="hidden sm:flex items-center gap-8">
+      <div className="hidden md:flex items-center gap-5 xl:gap-8">
         <NavLink to='/'>Home</NavLink>
         <NavLink to='/products'>All Products</NavLink>
-        <NavLink to='/'>Contact</NavLink>
+        <NavLink to="/smart-list" className="whitespace-nowrap font-medium text-emerald-800">Smart List</NavLink>
 
         <div className="hidden lg:flex items-center text-sm gap-2 border border-gray-300 px-3 rounded-full">
          <input value={searchInput} onChange={(e)=> setSearchInput(e.target.value)} className="py-1.5 w-full bg-transparent outline-none placeholder-gray-500" type="text" placeholder="Search products" />
@@ -70,7 +70,7 @@ const Navbar = () => {
         )}
       </div>
 
-<div className='flex items-center gap-6 sm:hidden'>
+<div className='flex items-center gap-6 md:hidden'>
       <div onClick={()=> navigate("/cart")} className="relative cursor-pointer">
           <img src={assets.nav_cart_icon} alt='cart' className='w-6 opacity-80'/>
           <button className="absolute -top-2 -right-3 text-xs text-white bg-primary w-[18px] h-[18px] rounded-full">{getCartCount()}</button>
@@ -82,13 +82,13 @@ const Navbar = () => {
       
 
       { open && (
-        <div className={`${open ? 'flex' : 'hidden'} absolute top-[60px] left-0 w-full bg-white shadow-md py-4 flex-col items-start gap-2 px-5 text-sm md:hidden`}>
+        <div className={`${open ? 'flex' : 'hidden'} absolute top-full z-20 left-0 w-full bg-white shadow-md py-4 flex-col items-start gap-2 px-5 text-sm md:hidden`}>
         <NavLink to="/" onClick={()=> setOpen(false)}>Home</NavLink>
         <NavLink to="/products" onClick={()=> setOpen(false)}>All Products</NavLink>
         {user && 
         <NavLink to="/my-orders" onClick={()=> setOpen(false)}>My Orders</NavLink>
         }
-        <NavLink to="/" onClick={()=> setOpen(false)}>Contact</NavLink>
+        <NavLink to="/smart-list" onClick={()=> setOpen(false)}>Smart List</NavLink>
 
         {!user ? (
           <button onClick={()=>{
