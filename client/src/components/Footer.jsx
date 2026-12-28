@@ -43,7 +43,18 @@ const Footer = () => {
                 </div>
 
                 <div className="py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-gray-500">
-                    <p>Copyright {new Date().getFullYear()} © GreenCart · Shudhanshu.dev. All rights reserved.</p>
+                    <p>
+                        Copyright {new Date().getFullYear()} © GreenCart ·{" "}
+                        <a
+                            href="https://shudhanshu.live"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-gray-600 hover:text-emerald-700 hover:underline transition-colors"
+                        >
+                            shudhanshu.live
+                        </a>
+                        . All rights reserved.
+                    </p>
                     <p className="text-gray-400">Fresh groceries, smartly delivered.</p>
                 </div>
             </div>
