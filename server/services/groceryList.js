@@ -1,15 +1,83 @@
 // Common market names. Keep descriptions out of matching (e.g. "great with milk").
 const aliases = new Map()
 for (const [name, words] of Object.entries({
-    potato: 'potatoes aloo alu aalu आलू', tomato: 'tomatoes tamatar टमाटर',
-    spinach: 'palak paalak पालक', onion: 'onions pyaz pyaaz प्याज',
-    milk: 'doodh dudh दूध', paneer: 'panir पनीर', egg: 'eggs anda ande अंडे',
-    carrot: 'carrots gajar गाजर', banana: 'bananas kela kele केला',
-    apple: 'apples seb सेब', mango: 'mangoes aam आम', rice: 'chawal चावल',
-    'wheat flour': 'atta aata आटा', curd: 'dahi दही', sugar: 'cheeni chini चीनी',
-    salt: 'namak नमक', oil: 'tel तेल', bread: 'ब्रेड', tea: 'chai चाय',
-    lentil: 'dal daal lentils दाल', lemon: 'lemons nimbu नींबू',
-    grape: 'grapes angoor', orange: 'oranges santra'
+    potato: 'potatoes aloo alu aalu allu aalo आलू पोटैटो पोटेटो',
+    tomato: 'tomatoes tamatar tamaatar टमाटर टोमैटो टोमेटो',
+    spinach: 'palak paalak पालक स्पिनच',
+    onion: 'onions pyaz pyaaz piyaz piaz pyaj piyaj प्याज प्याज़ ओनियन',
+    milk: 'doodh dudh dood dooth दूध मिल्क',
+    paneer: 'panir panner पनीर',
+    egg: 'eggs anda ande anday अंडा अंडे एग एग्स',
+    carrot: 'carrots gajar gaajar गाजर कैरट',
+    banana: 'bananas kela kele केला केले बनाना',
+    apple: 'apples seb saib सेब एप्पल',
+    mango: 'mangoes aam आम मैंगो',
+    rice: 'chawal chaawal chaval चावल राइस',
+    'wheat flour': 'atta aata ata aatta आटा',
+    curd: 'dahi dahee दही',
+    sugar: 'cheeni chini चीनी शुगर',
+    salt: 'namak nammak नमक सॉल्ट',
+    oil: 'tel तेल ऑयल',
+    bread: 'ब्रेड',
+    tea: 'chai चाय टी',
+    lentil: 'dal daal dhal lentils दाल',
+    lemon: 'lemons nimbu neembu limbu नींबू निम्बू लेमन',
+    grape: 'grapes angoor angur अंगूर ग्रेप्स',
+    orange: 'oranges santra santara संतरा ऑरेंज',
+    ginger: 'adrak adhrak adarak अदरक जिंजर',
+    corn: 'bhutta makka मक्का भुट्टा कॉर्न',
+    butter: 'makkhan मक्खन बटर',
+    cheese: 'चीज चीज़',
+    yogurt: 'yoghurt yogurt योगर्ट',
+    maggi: 'magi maggie मैगी मैग्गी',
+    coke: 'कोक कोका',
+    pepsi: 'पेप्सी',
+    sprite: 'स्प्राइट',
+    fanta: 'फैंटा',
+    garlic: 'lahsun lehsun lasun लहसुन गार्लिक',
+    peas: 'matar mutter मटर पीज',
+    mushroom: 'mushrooms मशरूम',
+    broccoli: 'brocolli ब्रोकली',
+    cabbage: 'gobhi gobi गोभी पत्तागोभी कैबेज',
+    cucumber: 'kheera khira kakdi खीरा ककड़ी क्युकंबर',
+    beetroot: 'beet chukandar चुकंदर बीटरूट',
+    pumpkin: 'kaddu कद्दू पंपकिन',
+    'bottle gourd': 'bottle guard lauki louki ghiya doodhi लौकी घिया',
+    gourd: 'guard',
+    pepper: 'capsicum शिमला',
+    amla: 'aanwala gooseberry आंवला आँवला',
+    pomegranate: 'pomegrenate anar anaar अनार',
+    cherry: 'cherries चेरी',
+    litchi: 'lychee lichi लीची',
+    coconut: 'nariyal नारियल कोकोनट',
+    watermelon: 'tarbooz tarbuj तरबूज',
+    muskmelon: 'kharbooja kharbuja खरबूजा',
+    papaya: 'papita papeeta पपीता',
+    chikoo: 'chiku sapota चीकू',
+    buttermilk: 'chaas chaach chach mattha छाछ मट्ठा',
+    biscuit: 'biscuits बिस्कुट',
+    cookie: 'cookies कुकीज',
+    nutri: 'nurti न्यूट्री',
+    kelloggs: 'kellogs केलॉग्स',
+    vermicelli: 'vermicelle sevai sewai सेवई',
+    chocolate: 'chocolates चॉकलेट',
+    chips: 'चिप्स',
+    kurkure: 'कुरकुरे',
+    oats: 'ओट्स',
+    muesli: 'मूसली',
+    chocos: 'चोकोस',
+    flakes: 'फ्लेक्स',
+    bhindi: 'okra भिंडी भिन्डी',
+    coriander: 'dhaniya dhania धनिया',
+    chilli: 'chillies mirch mirchi मिर्च मिर्ची',
+    cauliflower: 'फूलगोभी',
+    ghee: 'घी',
+    toor: 'arhar तूर अरहर',
+    moong: 'mung मूंग मूँग',
+    croissant: 'क्रॉइसैंट',
+    muffins: 'muffin मफिन',
+    quinoa: 'क्विनोआ',
+    barley: 'जौ बार्ली'
 })) {
     for (const word of words.split(' ')) aliases.set(word, name)
 }
@@ -28,14 +96,21 @@ function normalize(text) {
         .replace(/\b7\s*up\b/g,'sevenup')
         .replace(/[०-९]/g, n=>String(n.charCodeAt(0)-2406))
         .replace(/\b(half|aadha|adha|aadhi|adhi)\b|आधा|आधी/g,'0.5')
-        .replace(/\b(ek|one)\b/g,'1').replace(/\b(do|two)\b/g,'2').replace(/\b(teen|three)\b/g,'3')
+        .replace(/\b(quarter|pao|paav)\b|पाव/g,'0.25')
+        .replace(/\b(ek|one|a)\b|एक/g,'1')
+        .replace(/\b(do|two)\b|दो/g,'2')
+        .replace(/\b(teen|three)\b|तीन/g,'3')
+        .replace(/\b(char|chaar|four)\b|चार/g,'4')
+        .replace(/\b(paanch|panch|five)\b|पांच|पाँच/g,'5')
+        .replace(/\b(chhe|six)\b|छह/g,'6')
+        .replace(/\b(dozen|darjan)\b|दर्जन/g,'12')
         .replace(/(\d)(?=[a-z])/g,'$1 ')
-        .replace(/\b(kilos?|kilograms?|kgs?)\b|किलो/g,'kg')
+        .replace(/\b(kilos?|kilograms?|kgs?)\b|किलोग्राम|किलो|केजी/g,'kg')
         .replace(/\b(grams?|gms?)\b|ग्राम/g,'g')
-        .replace(/\b(litres?|liters?|ltrs?|lts?)\b|लीटर/g,'l')
-        .replace(/\b(millilitres?|milliliters?|mls)\b/g,'ml')
-        .replace(/\b(pieces?|pc|nos)\b/g,'pcs')
-        .replace(/\b(packs?|packets?)\b/g,'pack')
+        .replace(/\b(litres?|liters?|ltrs?|lts?)\b|लीटर|लिटर/g,'l')
+        .replace(/\b(millilitres?|milliliters?|mls)\b|मिलीलीटर|एमएल/g,'ml')
+        .replace(/\b(pieces?|pc|nos)\b|पीस/g,'pcs')
+        .replace(/\b(packs?|packets?)\b|पैकेट|पैक/g,'pack')
         .replace(/\s+/g,' ').trim()
 }
 
@@ -46,8 +121,8 @@ function tokens(text) {
 
 function parseRequest(label) {
     let text = normalize(label)
-        .replace(/^(?:(?:please|add|buy|get|me|i need|i want|mujhe|bring)\s+)+/,'')
-        .replace(/\s+(?:please|chahiye|dena|lao)$/,'')
+        .replace(/^(?:(?:please|add|buy|get|me|i need|i want|order|put|mujhe|bring|also|then|next)\s+)+/,'')
+        .replace(/\s+(?:please|chahiye|chahie|chaiye|dena|lao|bhi|चाहिए|देना|लाओ|भी)$/,'')
     if (/(^|\s)-\s*\d|\/|\d+\s*[x×]\s*\d|(?:^|\s)\.\d/.test(text)) return null
     const amount = text.match(measure)
     let count = 1
@@ -74,7 +149,7 @@ function parseRequest(label) {
 
 export function parseList(input) {
     if (typeof input !== 'string' || input.length>2000) throw new Error('Use up to 2,000 characters')
-    const labels = input.split(/[,;\n&]+|\s+(?:and|aur|और)\s+/i).map(s=>s.trim()).filter(Boolean)
+    const labels = input.split(/[,;\n&]+|\s+(?:and|aur|और|plus)\s+/i).map(s=>s.trim()).filter(Boolean)
     if (!labels.length || labels.length>30) throw new Error('Enter between 1 and 30 grocery requests')
     const grouped = new Map()
     for (const label of labels) {
@@ -102,16 +177,19 @@ export function describeProduct(p) {
 }
 
 // Match whole grocery names. A query for milk must not pick milk chocolate.
-const families = new Set(['milk','rice','bread','egg','paneer','curd','flour','oil','tea','lentil'])
+const families = new Set(['milk','rice','bread','egg','paneer','curd','flour','oil','tea','lentil','banana'])
 export function matchProduct(request, product) {
     const {words,unit,count} = request
     const last = words.at(-1)
     const sameFamily = families.has(last) && product.words.at(-1)===last
     const exact = words.every(w=>product.words.includes(w)) && (!families.has(last) || sameFamily)
     if (!exact && !sameFamily) return null
-    if (words.length===1 && product.words.at(-1)!==last) return null
-    if (unit!=='pack' && product.base!==unit) return null
-    const quantity = unit==='pack' ? count : Math.ceil(count/product.size - 1e-10)
+    if (words.length===1 && families.has(last) && product.words.at(-1)!==last) return null
+    if (unit!=='pack' && product.base && product.base!==unit) return null
+    let quantity
+    if (unit==='pack') quantity = count
+    else if (product.base) quantity = Math.ceil(count/product.size - 1e-10)
+    else quantity = unit==='pcs' ? count : Math.max(1, Math.ceil(count/1000 - 1e-10))
     if (!Number.isSafeInteger(quantity) || quantity<1 || quantity>999) return null
-    return {quantity, exact, surplus:unit==='pack'?0:quantity*product.size-count}
+    return {quantity, exact, surplus:unit==='pack' || !product.base ? 0 : quantity*product.size-count}
 }

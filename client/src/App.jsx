@@ -19,6 +19,13 @@ import AddProduct from './pages/seller/AddProduct';
 import ProductList from './pages/seller/ProductList';
 import Orders from './pages/seller/Orders';
 import Loading from './components/Loading';
+import CartDrawer from './components/CartDrawer';
+import CommandSearch from './components/CommandSearch';
+import QuickViewModal from './components/QuickViewModal';
+import Wishlist from './pages/Wishlist';
+import Profile from './pages/Profile';
+import Recipes from './pages/Recipes';
+import MealPlanner from './pages/MealPlanner';
 
 const App = () => {
 
@@ -26,20 +33,42 @@ const App = () => {
   const {showUserLogin, isSeller} = useAppContext()
 
   return (
-    <div className='text-default min-h-screen text-gray-700 bg-white'>
+    <div className='text-default min-h-screen flex flex-col text-gray-800 bg-white'>
 
      {isSellerPath ? null : <Navbar/>} 
      {showUserLogin ? <Login/> : null}
+     {!isSellerPath && <CartDrawer/>}
+     {!isSellerPath && <CommandSearch/>}
+     {!isSellerPath && <QuickViewModal/>}
 
-     <Toaster />
+     <Toaster
+       position="top-center"
+       toastOptions={{
+         duration: 2800,
+         style: {
+           borderRadius: '12px',
+           background: '#111827',
+           color: '#fff',
+           fontSize: '14px',
+           padding: '10px 16px',
+         },
+         success: {
+           iconTheme: { primary: '#10b981', secondary: '#fff' },
+         },
+       }}
+     />
 
-      <div className={`${isSellerPath ? "" : "px-6 md:px-16 lg:px-24 xl:px-32"}`}>
+      <div className={`flex-1 ${isSellerPath ? "" : "px-4 sm:px-6 md:px-14 lg:px-20 xl:px-28 max-w-[1440px] w-full mx-auto"}`}>
         <Routes>
           <Route path='/' element={<Home/>} />
           <Route path='/products' element={<AllProducts/>} />
           <Route path='/products/:category' element={<ProductCategory/>} />
           <Route path='/products/:category/:id' element={<ProductDetails/>} />
           <Route path='/smart-list' element={<SmartList/>} />
+          <Route path='/recipes' element={<Recipes/>} />
+          <Route path='/meal-planner' element={<MealPlanner/>} />
+          <Route path='/wishlist' element={<Wishlist/>} />
+          <Route path='/profile' element={<Profile/>} />
           <Route path='/cart' element={<Cart/>} />
           <Route path='/add-address' element={<AddAddress/>} />
           <Route path='/my-orders' element={<MyOrders/>} />
